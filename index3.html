@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Дневник путешествий</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f4f7fb;
+      color: #1f2937;
+    }
+    .container {
+      max-width: 1150px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    }
+    h1, h2, h3 { margin-top: 0; }
+    input, textarea, select {
+      width: 100%;
+      padding: 10px;
+      margin: 6px 0 12px;
+      border: 1px solid #cfd8e3;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    textarea {
+      min-height: 110px;
+      resize: vertical;
+    }
+    button {
+      border: none;
+      border-radius: 20px;
+      padding: 10px 16px;
+      background: linear-gradient(90deg, #0ea5e9, #2563eb);
+      color: white;
+      cursor: pointer;
+      margin-right: 8px;
+      margin-bottom: 8px;
+    }
+    button.secondary { background: #6b7280; }
+    button.danger { background: #dc2626; }
+    .hidden { display: none; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .trip {
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 16px;
+      background: #fafafa;
+      margin-bottom: 14px;
+    }
+    .meta {
+      font-size: 13px;
+      color: #4b5563;
+      line-height: 1.6;
+      margin-bottom: 10px;
+    }
+    .chip {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: #075985;
+      font-size: 12px;
+      margin: 0 6px 6px 0;
+    }
+    .image-preview {
+      width: 100%;
+      max-height: 220px;
+      object-fit: cover;
+      border-radius: 10px;
+      margin: 10px 0;
+      border: 1px solid #e5e7eb;
+      background: #f3f4f6;
+    }
+    .small {
+      font-size: 12px;
+      color: #6b7280;
+    }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card" id="authCard">
+      <h1>Дневник путешествий</h1>
+      <p class="small">Учебный web-сайт для публикации путешествий пользователей.</p>
+      <h2>Создать пользователя / войти</h2>
+      <input id="userName" placeholder="Имя пользователя">
+      <button onclick="login()">Войти</button>
+      <p id="authMsg"></p>
+    </div>
+
+    <div id="app" class="hidden">
+      <div class="card">
+        <h2>Профиль пользователя</h2>
+        <p>Пользователь: <b id="currentUserName"></b></p>
+        <button class="secondary" onclick="logout()">Выйти</button>
+      </div>
+
+      <div class="grid">
+        <div>
+          <div class="card">
+            <h2 id="formTitle">Запись о путешествии</h2>
+            <input id="tripTitle" placeholder="Название путешествия">
+            <textarea id="tripDescription" placeholder="Опишите путешествие"></textarea>
+            <input id="tripLocation" placeholder="Местоположение (страна, город, координаты или адрес)">
+            <input id="tripImage" placeholder="Ссылка на изображение места">
+            <input id="tripCost" type="number" placeholder="Стоимость путешествия">
+            <input id="tripPlaces" placeholder="Места для посещения через запятую">
+            <button onclick="saveTrip()">Сохранить запись</button>
+            <button id="cancelEditBtn" class="secondary hidden" onclick="cancelEdit()">Отмена</button>
+            <p class="small">Добавлены 4 функции о путешествии: местоположение, изображение мест, стоимость путешествия и места для посещения.</p>
+          </div>
+
+          <div class="card">
+            <h2>Мои путешествия</h2>
+            <div id="myTrips"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <h2>Путешествия других пользователей</h2>
+            <input id="searchUser" placeholder="Поиск по имени пользователя" oninput="renderOtherTrips()">
+            <div id="otherTrips"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let editingTripId = null;
+
+    function getUsers() {
+      return JSON.parse(localStorage.getItem('travelUsers') || '[]');
+    }
+
+    function setUsers(users) {
+      localStorage.setItem('travelUsers', JSON.stringify(users));
+    }
+
+    function getTrips() {
+      return JSON.parse(localStorage.getItem('travelTrips') || '[]');
+    }
+
+    function setTrips(trips) {
+      localStorage.setItem('travelTrips', JSON.stringify(trips));
+    }
+
+    function getCurrentUser() {
+      return JSON.parse(localStorage.getItem('travelCurrentUser') || 'null');
+    }
+
+    function setCurrentUser(user) {
+      localStorage.setItem('travelCurrentUser', JSON.stringify(user));
+    }
+
+    function login() {
+      const name = document.getElementById('userName').value.trim();
+      const msg = document.getElementById('authMsg');
+
+      if (!name) {
+        msg.textContent = 'Введите имя пользователя';
+        return;
+      }
+
+      const users = getUsers();
+      let user = users.find(u => u.name === name);
+
+      if (!user) {
+        user = { id: Date.now().toString(), name };
+        users.push(user);
+        setUsers(users);
+      }
+
+      setCurrentUser(user);
+      initApp();
+    }
+
+    function logout() {
+      localStorage.removeItem('travelCurrentUser');
+      location.reload();
+    }
+
+    function initApp() {
+      const user = getCurrentUser();
+      if (!user) return;
+      document.getElementById('authCard').classList.add('hidden');
+      document.getElementById('app').classList.remove('hidden');
+      document.getElementById('currentUserName').textContent = user.name;
+      renderAll();
+    }
+
+    function saveTrip() {
+      const user = getCurrentUser();
+      const title = document.getElementById('tripTitle').value.trim();
+      const description = document.getElementById('tripDescription').value.trim();
+      const location = document.getElementById('tripLocation').value.trim();
+      const image = document.getElementById('tripImage').value.trim();
+      const cost = document.getElementById('tripCost').value.trim();
+      const places = document.getElementById('tripPlaces').value
+        .split(',')
+        .map(item => item.trim())
+        .filter(Boolean);
+
+      if (!title || !description) {
+        alert('Введите название и описание путешествия');
+        return;
+      }
+
+      const trips = getTrips();
+
+      if (editingTripId) {
+        const trip = trips.find(t => t.id === editingTripId);
+        if (trip) {
+          trip.title = title;
+          trip.description = description;
+          trip.location = location;
+          trip.image = image;
+          trip.cost = cost;
+          trip.places = places;
+        }
+      } else {
+        trips.push({
+          id: Date.now().toString(),
+          author: user.name,
+          title,
+          description,
+          location,
+          image,
+          cost,
+          places,
+          createdAt: new Date().toISOString()
+        });
+      }
+
+      setTrips(trips);
+      clearForm();
+      renderAll();
+    }
+
+    function editTrip(id) {
+      const trip = getTrips().find(t => t.id === id);
+      if (!trip) return;
+      editingTripId = id;
+      document.getElementById('formTitle').textContent = 'Редактировать путешествие';
+      document.getElementById('tripTitle').value = trip.title;
+      document.getElementById('tripDescription').value = trip.description;
+      document.getElementById('tripLocation').value = trip.location || '';
+      document.getElementById('tripImage').value = trip.image || '';
+      document.getElementById('tripCost').value = trip.cost || '';
+      document.getElementById('tripPlaces').value = (trip.places || []).join(', ');
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteTrip(id) {
+      const trips = getTrips().filter(t => t.id !== id);
+      setTrips(trips);
+      renderAll();
+    }
+
+    function cancelEdit() {
+      clearForm();
+    }
+
+    function clearForm() {
+      editingTripId = null;
+      document.getElementById('formTitle').textContent = 'Запись о путешествии';
+      document.getElementById('tripTitle').value = '';
+      document.getElementById('tripDescription').value = '';
+      document.getElementById('tripLocation').value = '';
+      document.getElementById('tripImage').value = '';
+      document.getElementById('tripCost').value = '';
+      document.getElementById('tripPlaces').value = '';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+    }
+
+    function renderTrip(trip, own = false) {
+      const placesHtml = (trip.places || []).map(place => `<span class="chip">${place}</span>`).join('');
+      const imageHtml = trip.image ? `<img class="image-preview" src="${trip.image}" alt="${trip.title}">` : '';
+      const buttons = own
+        ? `<button onclick="editTrip('${trip.id}')">Редактировать</button><button class="danger" onclick="deleteTrip('${trip.id}')">Удалить</button>`
+        : '';
+
+      return `
+        <div class="trip">
+          <h3>${trip.title}</h3>
+          <div class="meta">
+            Автор: ${trip.author}<br>
+            Дата: ${new Date(trip.createdAt).toLocaleString()}<br>
+            Местоположение: ${trip.location || 'не указано'}<br>
+            Стоимость: ${trip.cost ? trip.cost + ' ₽' : 'не указана'}
+          </div>
+          ${imageHtml}
+          <p>${trip.description}</p>
+          <div>${placesHtml || '<span class="small">Места для посещения не указаны</span>'}</div>
+          <div style="margin-top: 12px;">${buttons}</div>
+        </div>
+      `;
+    }
+
+    function renderMyTrips() {
+      const user = getCurrentUser();
+      const trips = getTrips()
+        .filter(t => t.author === user.name)
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+      document.getElementById('myTrips').innerHTML = trips.length
+        ? trips.map(trip => renderTrip(trip, true)).join('')
+        : '<p class="small">У вас пока нет записей о путешествиях</p>';
+    }
+
+    function renderOtherTrips() {
+      const user = getCurrentUser();
+      const query = document.getElementById('searchUser').value.trim().toLowerCase();
+      let trips = getTrips()
+        .filter(t => t.author !== user.name)
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+      if (query) {
+        trips = trips.filter(t => t.author.toLowerCase().includes(query));
+      }
+
+      document.getElementById('otherTrips').innerHTML = trips.length
+        ? trips.map(trip => renderTrip(trip, false)).join('')
+        : '<p class="small">Путешествия других пользователей не найдены</p>';
+    }
+
+    function renderAll() {
+      renderMyTrips();
+      renderOtherTrips();
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
